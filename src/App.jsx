@@ -1,8 +1,14 @@
 import { useState } from "react";
+import { calculateWinner, isDraw, moveLocation } from "./game";
 
-function Square({ value, onSquareClick }) {
+function Square({ value, onSquareClick, highlight, label }) {
   return (
-    <button className="square" onClick={onSquareClick}>
+    <button
+      type="button"
+      className={highlight ? "square square-win" : "square"}
+      onClick={onSquareClick}
+      aria-label={label}
+    >
       {value}
     </button>
   );
@@ -10,51 +16,65 @@ function Square({ value, onSquareClick }) {
 
 function Board({ xIsNext, squares, onPlay }) {
   function handleClick(i) {
-    if (calculateWinner(squares) || squares[i]) {
+    if (calculateWinner(squares).winner || squares[i]) {
       return;
     }
     const nextSquares = squares.slice();
-    if (xIsNext) {
-      nextSquares[i] = "X";
-    } else {
-      nextSquares[i] = "O";
-    }
+    nextSquares[i] = xIsNext ? "X" : "O";
     onPlay(nextSquares);
   }
 
-  const winner = calculateWinner(squares);
+  const { winner, line } = calculateWinner(squares);
   let status;
   if (winner) {
     status = "Winner: " + winner;
+  } else if (isDraw(squares)) {
+    status = "Draw";
   } else {
     status = "Next player: " + (xIsNext ? "X" : "O");
+  }
+
+  const rows = [];
+  for (let row = 0; row < 3; row++) {
+    const cells = [];
+    for (let col = 0; col < 3; col++) {
+      const index = row * 3 + col;
+      cells.push(
+        <Square
+          key={index}
+          value={squares[index]}
+          highlight={line.includes(index)}
+          label={`Row ${row + 1}, column ${col + 1}`}
+          onSquareClick={() => handleClick(index)}
+        />,
+      );
+    }
+    rows.push(
+      <div className="board-row" key={row}>
+        {cells}
+      </div>,
+    );
   }
 
   return (
     <>
       <div className="status">{status}</div>
-      <div className="board-row">
-        <Square value={squares[0]} onSquareClick={() => handleClick(0)} />
-        <Square value={squares[1]} onSquareClick={() => handleClick(1)} />
-        <Square value={squares[2]} onSquareClick={() => handleClick(2)} />
-      </div>
-      <div className="board-row">
-        <Square value={squares[3]} onSquareClick={() => handleClick(3)} />
-        <Square value={squares[4]} onSquareClick={() => handleClick(4)} />
-        <Square value={squares[5]} onSquareClick={() => handleClick(5)} />
-      </div>
-      <div className="board-row">
-        <Square value={squares[6]} onSquareClick={() => handleClick(6)} />
-        <Square value={squares[7]} onSquareClick={() => handleClick(7)} />
-        <Square value={squares[8]} onSquareClick={() => handleClick(8)} />
-      </div>
+      {rows}
     </>
   );
+}
+
+function moveDescription(move, location) {
+  if (move === 0) {
+    return "game start";
+  }
+  return `move #${move} (${location.row}, ${location.col})`;
 }
 
 export default function Game() {
   const [history, setHistory] = useState([Array(9).fill(null)]);
   const [currentMove, setCurrentMove] = useState(0);
+  const [isAscending, setIsAscending] = useState(true);
   const xIsNext = currentMove % 2 === 0;
   const currentSquares = history[currentMove];
 
@@ -69,18 +89,19 @@ export default function Game() {
   }
 
   const moves = history.map((squares, move) => {
-    let description;
-    if (move > 0) {
-      description = "Go to move #" + move;
-    } else {
-      description = "Go to game start";
-    }
-    return (
-      <li key={move}>
-        <button onClick={() => jumpTo(move)}>{description}</button>
-      </li>
-    );
+    const location = move > 0 ? moveLocation(history[move - 1], squares) : null;
+    const description = moveDescription(move, location);
+    const content =
+      move === currentMove ? (
+        `You are at ${description}`
+      ) : (
+        <button type="button" onClick={() => jumpTo(move)}>
+          {move === 0 ? "Go to game start" : `Go to ${description}`}
+        </button>
+      );
+    return <li key={move}>{content}</li>;
   });
+  const orderedMoves = isAscending ? moves : [...moves].reverse();
 
   return (
     <div className="game">
@@ -88,28 +109,11 @@ export default function Game() {
         <Board xIsNext={xIsNext} squares={currentSquares} onPlay={handlePlay} />
       </div>
       <div className="game-info">
-        <ol>{moves}</ol>
+        <button type="button" className="sort-toggle" onClick={() => setIsAscending((value) => !value)}>
+          {isAscending ? "Sort descending" : "Sort ascending"}
+        </button>
+        <ol reversed={!isAscending}>{orderedMoves}</ol>
       </div>
     </div>
   );
-}
-
-function calculateWinner(squares) {
-  const lines = [
-    [0, 1, 2],
-    [3, 4, 5],
-    [6, 7, 8],
-    [0, 3, 6],
-    [1, 4, 7],
-    [2, 5, 8],
-    [0, 4, 8],
-    [2, 4, 6],
-  ];
-  for (let i = 0; i < lines.length; i++) {
-    const [a, b, c] = lines[i];
-    if (squares[a] && squares[a] === squares[b] && squares[a] === squares[c]) {
-      return squares[a];
-    }
-  }
-  return null;
 }
