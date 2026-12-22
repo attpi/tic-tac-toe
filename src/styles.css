@@ -46,3 +46,11 @@ body {
 .game-info {
   margin-left: 20px;
 }
+
+.square-win {
+  background: #ffeb3b;
+}
+
+.sort-toggle {
+  margin-bottom: 10px;
+}
